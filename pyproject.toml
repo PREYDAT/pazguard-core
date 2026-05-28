@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pazguard-core"
+version = "0.1.0"
+description = "Librería compartida de la suite PAZGUARD SECURITY S.A.C.: auth SSO, proyectos multi-tenant, permisos"
+authors = [{name = "PREYDAT"}]
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]>=3.2.0",
+    "psycopg-pool>=3.2.0",
+    "itsdangerous>=2.2.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+include = ["pazguard_core*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+markers = [
+    "integration: tests que requieren Postgres real (DATABASE_URL_TEST)",
+]
