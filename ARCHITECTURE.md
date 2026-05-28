@@ -98,6 +98,20 @@ Además de rol, cada asignación tiene un array opcional `sistemas` (NULL = todo
 
 1. Agregar `pazguard-core` a `requirements.txt` con SHA pineado.
 2. Setear `DATABASE_URL` y `PAZGUARD_CORE_SECRET` (mismo que el resto de la suite) en deploy.
-3. Llamar `migrations.run()` al boot (idempotente).
+3. Llamar `migrations.run()` (core) al boot, **antes** de las migraciones propias del satélite si éstas tienen FK a tablas del core (proyectos, usuarios_global).
 4. Reemplazar el login propio del sistema por el flow del core (`auth.validate_session` en middleware, redirect al Hub si no hay sesión).
-5. Filtrar todas las queries propias por `proyecto_id`.
+5. Filtrar por `proyecto_id` SOLO las entidades de nivel proyecto/contrato (personal asignado, turnos, partes). Las entidades de **nivel empresa** (autorizaciones, fianzas, licencias de la S.A.C.) NO se filtran por proyecto.
+
+## ⚠️ Reglas de oro para satélites (aprendidas en auditorías)
+
+- **CSRF: middleware ASGI puro, NUNCA `BaseHTTPMiddleware` + `await request.form()`.**
+  En Starlette 1.0 eso consume el body y los `Form(...)` del handler llegan
+  vacíos → 422 silencioso en TODO el panel de escritura. Copiar `csrf.py` de
+  `pazguard-rrhh` (bufferea body + `replay_receive`). Verificar con un POST real.
+- **El admin (proyectos/usuarios) vive SOLO en el Hub.** Los satélites no deben
+  tener rutas `/admin/*` ni `/switch/*`; enlazar al Hub vía `PAZGUARD_HUB_URL`.
+- **Postgres NULL en UNIQUE:** `UNIQUE(proyecto_id, codigo)` no protege con
+  `proyecto_id IS NULL`. Para unicidad a nivel empresa usar índice único parcial.
+- **Errores de DB:** traducir excepciones (UniqueViolation/FK) a mensajes
+  amigables; nunca exponer el `str(e)` crudo en UI/URL.
+- **CSP + headers de seguridad** en el middleware de respuesta de cada satélite.
